@@ -29,6 +29,7 @@ An interactive session displays the current byte position at its prompt. Use `he
 | `seek BYTE`, `start`, `end` | Jump to a UTF-8 boundary. |
 | `left [COUNT]`, `right [COUNT]`, `next-line` | Move by Unicode scalar values or to the next LF-delimited line. |
 | `find "TEXT"` | Search forward for exact text. Repeat to move to the next occurrence. |
+| `count "TEXT"` | Count exact matches across the entire edited buffer, including overlaps. The cursor and repeat-find position stay in place. |
 | `insert "TEXT"`, `delete BYTES` | Edit at the cursor. Quoted strings accept escape sequences such as `\n`. |
 | `undo`, `redo` | Move through the bounded edit history. |
 | `status` | Inspect cursor, size, streaming buffer, Go heap, peak process RSS and previous command latency. |

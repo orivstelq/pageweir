@@ -330,3 +330,33 @@ func TestLargeFileUsesBoundedIO(t *testing.T) {
 		t.Fatalf("file size after save: %v %v", info, err)
 	}
 }
+
+func TestCountMatchesAcrossWindowsAndEdits(t *testing.T) {
+	b := editor(t, freshFile(t, strings.Repeat("x", testBudget-2)+"éé"))
+	if err := b.seek(testBudget); err != nil {
+		t.Fatal(err)
+	}
+	if err := b.edit(0, "é"); err != nil {
+		t.Fatal(err)
+	}
+	pos := b.cursor
+	var out bytes.Buffer
+	s := session{buffer: b, out: &out}
+	for _, tc := range []struct{ needle, want string }{{"éé", "Matches: 2\n"}, {"missing", "Matches: 0\n"}} {
+		out.Reset()
+		if _, err := s.execute("count", fmt.Sprintf("%q", tc.needle)); err != nil || out.String() != tc.want || b.cursor != pos {
+			t.Fatalf("%v, %q at %d", err, out.String(), b.cursor)
+		}
+	}
+	if _, err := s.execute("count", `""`); err == nil {
+		t.Fatal("accepted empty search")
+	}
+}
+
+func TestCountPreservesRepeatFind(t *testing.T) {
+	var out, diag bytes.Buffer
+	code := run([]string{freshFile(t, "aaaa")}, strings.NewReader("find \"aa\"\ncount \"aa\"\nfind \"aa\"\nquit\n"), &out, &diag, false)
+	if code != 0 || !strings.Contains(out.String(), "Match at byte 0\nMatches: 3\nMatch at byte 1") {
+		t.Fatalf("%d: %s %s", code, out.String(), diag.String())
+	}
+}
