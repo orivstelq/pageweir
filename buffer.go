@@ -325,11 +325,18 @@ func (b *Buffer) history(redo bool) error {
 }
 
 func (b *Buffer) search(needle string) (int64, error) {
+	found := int64(-1)
+	err := b.matches(needle, b.cursor, func(at int64) bool { found = at; return false })
+	return found, err
+}
+
+// matches streams from start until visit returns false, retaining overlapping prefixes.
+func (b *Buffer) matches(needle string, start int64, visit func(int64) bool) error {
 	if err := b.unchangedSource(); err != nil {
-		return -1, err
+		return err
 	}
 	if needle == "" || len(needle) > 4096 || !utf8.ValidString(needle) {
-		return -1, errors.New("search requires 1–4096 bytes of UTF-8")
+		return errors.New("search requires 1–4096 bytes of UTF-8")
 	}
 	prefix := make([]int, len(needle))
 	for i, j := 1, 0; i < len(needle); i++ {
@@ -343,10 +350,10 @@ func (b *Buffer) search(needle string) (int64, error) {
 	}
 	data := make([]byte, b.memory)
 	matched := 0
-	for at := b.cursor; at < b.size; {
+	for at := start; at < b.size; {
 		n, err := b.read(data[:min(int64(len(data)), b.size-at)], at)
 		if err != nil {
-			return -1, err
+			return err
 		}
 		for i, ch := range data[:n] {
 			for matched > 0 && ch != needle[matched] {
@@ -356,12 +363,15 @@ func (b *Buffer) search(needle string) (int64, error) {
 				matched++
 			}
 			if matched == len(needle) {
-				return at + int64(i+1-len(needle)), nil
+				if !visit(at + int64(i+1-len(needle))) {
+					return nil
+				}
+				matched = prefix[matched-1]
 			}
 		}
 		at += int64(n)
 	}
-	return -1, nil
+	return nil
 }
 
 func (b *Buffer) viewport(length int) ([]byte, error) {

@@ -27,7 +27,7 @@ Run help during a session for editing commands. Use -- before a filename that be
 `
 
 const commands = `View        view [BYTES], status
-Navigate    seek BYTE, start, end, left [COUNT], right [COUNT], next-line, find "TEXT"
+Navigate    seek BYTE, start, end, left [COUNT], right [COUNT], next-line, find "TEXT", count "TEXT"
 Edit        insert "TEXT", delete BYTES, undo, redo
 File        save, quit, quit!
 Quoted text accepts escapes such as \n and \t. Positions and deletion lengths use bytes.
@@ -145,6 +145,17 @@ func (s *session) execute(command, arg string) (bool, error) {
 			return false, fmt.Errorf("no next line")
 		}
 		return false, b.seek(at + 1)
+	case "count":
+		value, err := quoted(arg)
+		if err != nil {
+			return false, err
+		}
+		var total int64
+		if err := b.matches(value, 0, func(int64) bool { total++; return true }); err != nil {
+			return false, err
+		}
+		_, err = fmt.Fprintf(s.out, "Matches: %d\n", total)
+		return false, err
 	case "find":
 		value, err := quoted(arg)
 		if err != nil {
@@ -219,7 +230,7 @@ func (s *session) loop(in io.Reader, errOut io.Writer, interactive bool) int {
 		line := strings.TrimSpace(scanner.Text())
 		command, arg, _ := strings.Cut(line, " ")
 		started := time.Now()
-		if command != "" && command != "find" && command != "view" && command != "status" && command != "help" {
+		if command != "" && command != "find" && command != "count" && command != "view" && command != "status" && command != "help" {
 			s.needle = ""
 		}
 		done, err := s.execute(command, strings.TrimSpace(arg))
